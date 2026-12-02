@@ -236,6 +236,56 @@ def test_per_call_extract_backend_dispatches_to_named_provider(monkeypatch) -> N
     assert result["meta"]["served_by"] == "fake-extract"
 
 
+def test_extract_meta_never_names_one_vendor_for_mixed_pages(monkeypatch) -> None:
+    class _ExtractProvider:
+        name = "fake-extract"
+        display_name = "Fake Extract"
+
+        def supports_search(self) -> bool:
+            return False
+
+        def supports_extract(self) -> bool:
+            return True
+
+    async def _safe_url(url: str) -> bool:
+        return True
+
+    async def _extract(selected, urls, format):
+        # The second page came back through the keyless rescue ring, served by another vendor.
+        return [
+            {"url": urls[0], "title": "A", "content": "a", "metadata": {"sourceURL": urls[0]}},
+            {"url": urls[1], "title": "B", "content": "b",
+             "metadata": {"served_by": "ring-vendor", "rescued_from": "fake-extract", "sourceURL": urls[1]}},
+        ]
+
+    monkeypatch.setattr(web_tools, "_ensure_web_plugins_loaded", lambda: None)
+    monkeypatch.setattr(web_tools, "_registered_web_provider", lambda name: _ExtractProvider())
+    monkeypatch.setattr(web_tools, "async_is_safe_url", _safe_url)
+    monkeypatch.setattr(web_tools, "_extract_safe_urls", _extract)
+    monkeypatch.setattr(web_tools, "_truncate_results", lambda *args, **kwargs: None)
+    monkeypatch.setattr(web_tools._debug, "log_call", lambda *args, **kwargs: None)
+    monkeypatch.setattr(web_tools._debug, "save", lambda: None)
+
+    result = json.loads(asyncio.run(web_tools.web_extract_tool(
+        ["https://example.com/a", "https://example.com/b"], backend="fake-extract")))
+
+    assert result["meta"]["served_by"] is None
+    assert result["meta"]["served_by_mixed"] == ["fake-extract", "ring-vendor"]
+    assert "metadata" not in result["results"][0]
+    assert result["results"][1]["metadata"] == {"served_by": "ring-vendor", "rescued_from": "fake-extract"}
+
+
+def test_keyless_extract_failover_names_the_serving_vendor(monkeypatch) -> None:
+    monkeypatch.setattr(keyless_mcp, "_walk_ring", lambda name, kind, call, throttled: (
+        ["ring-vendor"], "ring-vendor",
+        [{"url": "https://a", "content": "a"}, {"url": "https://b", "content": "", "error": "HTTP 404"}], False))
+
+    results = keyless_mcp.extract_with_failover("paid-vendor", ["https://a", "https://b"])
+
+    assert results[0]["metadata"] == {"served_by": "ring-vendor"}
+    assert "metadata" not in results[1]
+
+
 def test_explicit_keyless_backend_starts_with_requested_vendor(monkeypatch) -> None:
     provider = ExaWebSearchProvider()
     monkeypatch.setattr(web_tools, "_ensure_web_plugins_loaded", lambda: None)

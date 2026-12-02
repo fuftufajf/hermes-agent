@@ -138,3 +138,15 @@ def test_origin_error_page_keeps_its_error_and_stays_inside_the_budget():
     assert results[0]["error"] == "HTTP 403 from origin: Forbidden"
     assert "error page line 0" in results[0]["content"]
     assert len(results[0]["content"]) < len(body) // 4
+
+
+def test_trim_keeps_only_the_provenance_subset_of_metadata():
+    trimmed = web_tools_truncate._trim_results([
+        {"url": "https://example.org/a", "title": "A", "content": "body", "error": None,
+         "metadata": {"served_by": "secondary", "rescued_from": "primary", "backend_error": "HTTP 500",
+                      "sourceURL": "https://example.org/a", "ogImage": "data:image/png;base64,AAAA"}},
+        {"url": "https://example.org/b", "title": "B", "content": "body", "error": None,
+         "metadata": {"sourceURL": "https://example.org/b"}},
+    ])
+    assert trimmed[0]["metadata"] == {"served_by": "secondary", "rescued_from": "primary", "backend_error": "HTTP 500"}
+    assert "metadata" not in trimmed[1]

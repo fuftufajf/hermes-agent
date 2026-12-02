@@ -3,6 +3,10 @@
   "name": "web_extract",
   "parameters": {
     "properties": {
+      "backend": {
+        "description": "Per-call extract backend override. Applies only to this call.",
+        "type": "string"
+      },
       "char_limit": {
         "description": "Optional per-page character budget sent back (default 15000). Pages larger than this are head+tail truncated with the full text stored to disk. Raise it when you need more of a long page inline.",
         "minimum": 2000,

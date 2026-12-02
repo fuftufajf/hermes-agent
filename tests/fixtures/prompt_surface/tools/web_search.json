@@ -3,6 +3,22 @@
   "name": "web_search",
   "parameters": {
     "properties": {
+      "backend": {
+        "description": "Per-call backend override. Applies only to this call and never changes configuration.",
+        "type": "string"
+      },
+      "exclude_domains": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "include_domains": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "limit": {
         "default": 5,
         "description": "Maximum number of results to return. Defaults to 5.",
@@ -10,8 +26,32 @@
         "minimum": 1,
         "type": "integer"
       },
+      "mode": {
+        "enum": [
+          "fast",
+          "deep"
+        ],
+        "type": "string"
+      },
       "query": {
         "description": "The search query to look up on the web. You may include backend-supported operators such as site:example.com, filetype:pdf, intitle:word, -term, or \"exact phrase\".",
+        "type": "string"
+      },
+      "time_range": {
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "type": "string"
+      },
+      "topic": {
+        "enum": [
+          "general",
+          "news",
+          "finance"
+        ],
         "type": "string"
       }
     },

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -235,6 +236,7 @@ def build_profile_terminal_scope(
             raise TerminalPolicyUnavailable(f"cannot parse {config_path}: {exc}") from exc
         raw_terminal = raw.get("terminal") if isinstance(raw, dict) else None
         if isinstance(raw_terminal, dict):
+            raw_terminal = _expand_terminal_refs(raw_terminal, home)
             _apply_terminal_mapping(scope, raw_terminal)
             image_pinned = image_pinned or "docker_image" in raw_terminal
     managed_terminal = managed_scope.apply_managed_overlay({}).get("terminal")
@@ -247,6 +249,28 @@ def build_profile_terminal_scope(
     scope["TERMINAL_DOCKER_IMAGE_PINNED"] = "1" if image_pinned else "0"
     _resolve_scope_cwd_placeholder(scope)
     return scope
+
+
+_HERMES_HOME_REF = re.compile(r"\$\{\s*(?:env:\s*)?HERMES_HOME\s*\}")
+
+
+def _expand_terminal_refs(terminal: Any, home: Path) -> Any:
+    """``${VAR}`` refs expanded as ``load_user_config_effective()`` expands them for a standalone gateway,
+    with ``${HERMES_HOME}`` bound to the profile being scoped (under multiplex the process env holds the
+    launch profile's home). Read raw, a ``terminal.cwd: ${HERMES_HOME}/..`` reached the terminal verbatim:
+    ``cd`` failed or the turn fell back to the process cwd."""
+    from hermes_cli.config import _expand_env_vars
+
+    def bind_home(value: Any) -> Any:
+        if isinstance(value, str):
+            return _HERMES_HOME_REF.sub(lambda _match: str(home), value)
+        if isinstance(value, dict):
+            return {key: bind_home(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [bind_home(item) for item in value]
+        return value
+
+    return _expand_env_vars(bind_home(terminal))
 
 
 def _resolve_scope_cwd_placeholder(scope: dict[str, str]) -> None:

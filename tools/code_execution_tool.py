@@ -124,12 +124,14 @@ def check_sandbox_requirements() -> bool:
 
 # Per-tool stub templates: (signature, docstring, args_dict_expr — the JSON payload sent over RPC).
 _TOOL_STUBS = {
-    "web_search": ("query: str, limit: int = 5",
-        '"""Search the web. Returns dict with data.web list of {url, title, description}."""',
-        '{"query": query, "limit": limit}'),
-    "web_extract": ("urls: list, char_limit: int = None",
-        '"""Extract content from URLs (no LLM summarization). Returns dict with results list of {url, title, content, error}. Pages over char_limit (default 15000) are head+tail truncated with the full text stored on disk; the content footer gives the path. content is markdown."""',
-        '{"urls": urls, "char_limit": char_limit}'),
+    "web_search": ("query: str, limit: int = 5, backend: str = None, mode: str = None, topic: str = None, "
+                   "time_range: str = None, include_domains: list = None, exclude_domains: list = None",
+        '"""Search the web. Returns dict with data.web list of {url, title, description}. backend overrides the configured one for this call only."""',
+        '{"query": query, "limit": limit, "backend": backend, "mode": mode, "topic": topic, '
+        '"time_range": time_range, "include_domains": include_domains, "exclude_domains": exclude_domains}'),
+    "web_extract": ("urls: list, char_limit: int = None, backend: str = None",
+        '"""Extract content from URLs (no LLM summarization). Returns dict with results list of {url, title, content, error}. Pages over char_limit (default 15000) are head+tail truncated with the full text stored on disk; the content footer gives the path. content is markdown. backend overrides the configured one for this call only."""',
+        '{"urls": urls, "char_limit": char_limit, "backend": backend}'),
     "read_file": ("path: str, offset: int = 1, limit: int = 2000",
         '"""Read a file (1-indexed lines). Returns dict with "content" and "total_lines"."""',
         '{"path": path, "offset": offset, "limit": limit}'),
@@ -845,9 +847,10 @@ def _get_execution_mode() -> str:
 
 # Per-tool documentation lines for the execute_code description, in canonical display order.
 _TOOL_DOC_LINES = [
-    ("web_search", "  web_search(query: str, limit: int = 5)\n"
+    ("web_search", "  web_search(query: str, limit: int = 5, backend=None, mode=None, topic=None, time_range=None,\n"
+     "             include_domains=None, exclude_domains=None)\n"
      "    Returns {\"data\": {\"web\": [{\"url\", \"title\", \"description\"}, ...]}}"),
-    ("web_extract", "  web_extract(urls: list[str], char_limit: int = None)\n"
+    ("web_extract", "  web_extract(urls: list[str], char_limit: int = None, backend=None)\n"
      "    Returns {\"results\": [{\"url\", \"title\", \"content\", \"error\"}, ...]} where content is markdown.\n"
      "    No LLM summarization. Pages over char_limit (default 15000) are head+tail truncated; full text stored on disk (path in the content footer)."),
     ("read_file", "  read_file(path: str, offset: int = 1, limit: int = 2000)\n"

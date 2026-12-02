@@ -186,13 +186,27 @@ def _truncate_results(results: list[dict], char_limit: int, debug_call_data: dic
             logger.info("%s (%d chars, whole)", url, len(clean))
 
 
+# Provenance a client may need per URL: who actually served it and why a rescue happened. A provider's
+# other metadata (sourceURL, og tags, base64 blobs...) stays out of the model's context.
+_PROVENANCE_KEYS = ("served_by", "rescued_from", "backend_error")
+
+
+def _provenance(result: dict) -> dict:
+    metadata = result.get("metadata")
+    if not isinstance(metadata, dict):
+        return {}
+    return {key: str(metadata[key])[:300] for key in _PROVENANCE_KEYS if metadata.get(key)}
+
+
 def _trim_results(results: list[dict]) -> list[dict]:
-    """Keep only url/title/content/error per entry (+ blocked_by_policy when present)."""
+    """Keep only url/title/content/error per entry (+ blocked_by_policy and the provenance subset of
+    ``metadata`` when present)."""
     return [
         {
             "url": r.get("url", ""), "title": r.get("title", ""), "content": r.get("content", ""),
             "error": r.get("error"),
             **({"blocked_by_policy": r["blocked_by_policy"]} if "blocked_by_policy" in r else {}),
+            **({"metadata": provenance} if (provenance := _provenance(r)) else {}),
         }
         for r in results
     ]

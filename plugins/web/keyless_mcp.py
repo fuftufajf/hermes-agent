@@ -441,7 +441,8 @@ def extract_with_failover(name: str, urls: list[str]) -> list[dict[str, Any]]:
     """Advances to the next ring vendor only when EVERY url in a batch comes
     back with a rate-limit-shaped error — partial failures and HTTP 403s can
     be page problems, not provider throttling, and return as-is. A target's own
-    ``HTTP 429 from origin`` is the page's answer, not the vendor's quota."""
+    ``HTTP 429 from origin`` is the page's answer, not the vendor's quota.
+    ``metadata.served_by`` is set on each served page when the vendor differs from *name*."""
 
     def _throttled(error: str) -> bool:
         return bool(error) and not is_origin_http_error(error) and _is_rate_limitish(error)
@@ -449,7 +450,13 @@ def extract_with_failover(name: str, urls: list[str]) -> list[dict[str, Any]]:
     def _all_throttled(results: list[dict[str, Any]]) -> bool:
         return bool(results) and all(_throttled(r.get("error", "")) for r in results)
 
-    order, _vendor, results, _exhausted = _walk_ring(name, "extract", lambda v: _KEYLESS_EXTRACTORS[v](list(urls)), _all_throttled)
+    order, vendor, results, _exhausted = _walk_ring(name, "extract", lambda v: _KEYLESS_EXTRACTORS[v](list(urls)), _all_throttled)
     if not order:
         return [_page_error(u, _ALL_PAID_MSG) for u in urls]
+    if vendor != name:
+        for result in results:
+            if not result.get("error"):
+                if not isinstance(result.get("metadata"), dict):
+                    result["metadata"] = {}
+                result["metadata"]["served_by"] = vendor
     return results

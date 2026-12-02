@@ -596,13 +596,19 @@ async def web_extract_tool(
         debug_call_data["processing_applied"].append("truncate_and_store")
         _truncate_results(results, _effective_char_limit(char_limit), debug_call_data)
         trimmed = _trim_results(results)
+        # One vendor only when every served page names it; a rescue or ring failover can mix them.
+        default_vendor = getattr(provider, "name", None)
+        served = sorted({
+            (r.get("metadata") or {}).get("served_by") or default_vendor for r in trimmed if not r.get("error")
+        } - {None})
         result_json = (
             json.dumps(
                 {
                     "results": trimmed,
                     "meta": {
                         "requested_backend": requested_backend or None,
-                        "served_by": getattr(provider, "name", None),
+                        "served_by": served[0] if len(served) == 1 else None,
+                        **({"served_by_mixed": served} if len(served) > 1 else {}),
                         "result_count": len(trimmed),
                         "elapsed_s": round(time.monotonic() - started, 2),
                     },
